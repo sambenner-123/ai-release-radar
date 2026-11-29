@@ -220,7 +220,7 @@ details.method p { max-width: 75ch; }
   <details class="method">
     <summary>How the numbers are worked out</summary>
     <p>Polymarket runs two kinds of market for each upcoming model: “released by [date]?” and daily “released on [date]?”. Every market still trading is turned into one point on a single release-date curve: the chance the model is out by that date. Daily markets are added up and scaled so the set sums to 100%. Markets that close on the same calendar day are averaged, weighted by how much has been traded in each.</p>
-    <p>Prices nobody is really trading at are left out. A “released by” market needs a bid-ask spread of 15 points or less, or $5k+ traded. A set of daily markets is only used once its prices add up to roughly 100%; brand-new sets often sit at 300–400% before anyone trades them. The curve is then forced never to go down over time (a volume-weighted isotonic fit). Between market dates the chance is spread at a constant daily rate, a constant hazard rate.</p>
+    <p>Prices nobody is really trading at are left out. A “released by” market with a bid-ask spread wider than 15 points and under $5k traded only counts where no better-traded market covers that date. A set of daily markets is only used once its prices add up to roughly 100%; brand-new sets often sit at 300–400% before anyone trades them. The curve is then forced never to go down over time (a volume-weighted isotonic fit). Between market dates the chance is spread at a constant daily rate, a constant hazard rate.</p>
     <p>The 7- and 30-day figures are read off that curve. “50/50 by” is where it passes 50%. A “+” means the markets stop short of that horizon, so the figure is a floor. “Thin” marks models with under $2k traded across their markets. Prices load live from Polymarket when you open the page; if that fails you see the last saved snapshot, which also feeds the history and big-move alerts. Not financial advice.</p>
   </details>
 </div>
@@ -510,6 +510,7 @@ function footnotes(m) {
   const used = Math.max(0, (m.markets || []).length - (m.ignored || 0));
   const lines = [`Based on ${used} market${used === 1 ? '' : 's'} with $${Math.round(m.volume / 1000)}k traded in total.`];
   if (m.ignored) lines.push(`Left out ${m.ignored}: ${(m.notes || []).join('; ') || 'too thinly traded'}.`);
+  if (m.thinUsed && !m.lowConfidence) lines.push(`${m.thinUsed} thinly traded market${m.thinUsed === 1 ? ' counts' : 's count'} only where nothing better exists.`);
   if (m.lowConfidence) lines.push('Only thinly traded markets exist for this model, so treat it as rough.');
   return el('div', { class: 'foot' }, lines.map(t => el('p', {}, t)),
     safeUrl(m.url) ? el('p', {}, el('a', { href: m.url, target: '_blank', rel: 'noopener' }, 'Open on Polymarket')) : null);
