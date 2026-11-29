@@ -1,5 +1,5 @@
 // Core logic: turn Polymarket events into per-model release-date curves.
-// Pure functions only (no network, no files) so they can be tested anywhere.
+// Pure functions only (no network, no files), shared by the hourly job and the page.
 
 export const LABS = [
   { id: 'openai',    name: 'OpenAI',    tags: ['openai', 'gpt', 'chatgpt', 'gpt-releases'], re: /\b(gpt|openai|chatgpt|sora)\b/i },
@@ -10,8 +10,17 @@ export const LABS = [
   { id: 'deepseek',  name: 'DeepSeek',  tags: ['deepseek'],                                re: /\bdeepseek\b/i },
 ];
 
+// Which prices we trust.
+export const QUALITY = {
+  maxSpread: 0.15,        // bid-ask wider than 15 points = price isn't meaningful...
+  bigVolume: 5000,        // ...unless the market has traded at least this much
+  bucketSumMin: 0.85,     // a set of daily "released on" buckets must sum to ~100%
+  bucketSumMax: 1.2,      //   (brand-new sets often sit at 300-400% before anyone trades)
+};
+
 const RELEASE_RE = /\b(released|made available)\s+(by|on)\b/i;
 const DAY = 86400000;
+const HOUR = 3600000;
 
 export function labFor(event) {
   const tags = (event.tags || []).map(t => (typeof t === 'string' ? t : t.slug));
@@ -41,6 +50,13 @@ export function modelKey(title) {
     .replace(/[^a-z0-9.+]/g, '');
 }
 
+// Markets for the same day close at different clock times (23:59 UTC vs 23:59 New York).
+// Snap every deadline to the end of its New York calendar day so they line up.
+export function deadline(endDate) {
+  const d = new Date(Date.parse(endDate) - 5 * HOUR);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59) + 5 * HOUR;
+}
+
 function yesPrice(m) {
   let p = m.outcomePrices;
   if (typeof p === 'string') { try { p = JSON.parse(p); } catch { p = null; } }
@@ -48,36 +64,71 @@ function yesPrice(m) {
   return Number.isFinite(v) ? v : null;
 }
 
+function spreadOf(m) {
+  const b = Number(m.bestBid), a = Number(m.bestAsk);
+  return Number.isFinite(b) && Number.isFinite(a) && m.bestBid != null && m.bestAsk != null ? a - b : null;
+}
+
+export function isLiquid(m, Q = QUALITY) {
+  const s = spreadOf(m);
+  return (m.volumeNum || 0) >= Q.bigVolume || (s != null && s <= Q.maxSpread);
+}
+
 const isNoReleaseBucket = m =>
   /^no release/i.test(m.groupItemTitle || '') || /will there be no\b/i.test(m.question || '');
 
-// Points (t = deadline ms, p = P(released by t), w = weight) from one event.
-export function eventPoints(event, now) {
-  const open = (event.markets || []).filter(m =>
-    !m.closed && yesPrice(m) !== null && Date.parse(m.endDate) > now);
-  if (!open.length) return [];
+export function marketKind(event, m) {
+  if (!event.negRisk) return 'by';
+  return isNoReleaseBucket(m) ? 'none' : 'on';
+}
+
+const openMarkets = (event, now) => (event.markets || []).filter(m =>
+  !m.closed && yesPrice(m) !== null && deadline(m.endDate) > now);
+
+// Points (t = deadline, p = P(released by t), w = weight) from one event.
+// Returns { points, dropped } where dropped says why markets were ignored.
+export function eventPoints(event, now, Q = QUALITY) {
+  const open = openMarkets(event, now);
+  if (!open.length) return { points: [], dropped: 0, reason: null };
 
   if (event.negRisk) {
     // Mutually exclusive daily buckets + a "no release by X" catch-all.
     const buckets = open.filter(m => !isNoReleaseBucket(m))
-      .sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate));
+      .sort((a, b) => deadline(a.endDate) - deadline(b.endDate));
     const none = open.find(isNoReleaseBucket);
     const total = buckets.reduce((s, m) => s + yesPrice(m), 0) + (none ? yesPrice(none) : 0);
-    if (!(total > 0) || !none) return [];          // can't normalise without the catch-all
+    if (!none || total < Q.bucketSumMin || total > Q.bucketSumMax)
+      return { points: [], dropped: open.length, reason: `daily prices sum to ${Math.round(total * 100)}%` };
     const w = open.reduce((s, m) => s + (m.volumeNum || 0), 0) + 1;
     let cum = 0;
-    return buckets.map(m => {
+    // One point per day. The "no release by X" price is already implied by the last
+    // bucket's cumulative total, so it isn't added again (that would double its weight).
+    const points = buckets.map(m => {
       cum += yesPrice(m) / total;
-      return { t: Date.parse(m.endDate), p: Math.min(cum, 1), w };
+      return { t: deadline(m.endDate), p: Math.min(cum, 1), w };
     });
+    if (!points.length) points.push({ t: deadline(none.endDate), p: Math.max(0, 1 - yesPrice(none)), w });
+    return { points, dropped: 0, reason: null };
   }
-  // Cumulative "released by <date>?" ladder.
-  return open.map(m => ({ t: Date.parse(m.endDate), p: yesPrice(m), w: (m.volumeNum || 0) + 1 }));
+  // Cumulative "released by <date>?" ladder: keep only prices someone is actually trading at.
+  const liquid = open.filter(m => isLiquid(m, Q));
+  return {
+    points: liquid.map(m => ({ t: deadline(m.endDate), p: yesPrice(m), w: (m.volumeNum || 0) + 1 })),
+    dropped: open.length - liquid.length,
+    reason: open.length > liquid.length ? 'wide bid-ask spread, little volume' : null,
+  };
 }
 
 // Weighted isotonic regression (pool-adjacent-violators): P(by t) can't fall as t grows.
+// Points on the same deadline are averaged (by weight) first.
 export function isotonic(points) {
-  const pts = [...points].sort((a, b) => a.t - b.t);
+  const byT = new Map();
+  for (const pt of points) {
+    const cur = byT.get(pt.t);
+    if (!cur) byT.set(pt.t, { t: pt.t, p: pt.p, w: pt.w });
+    else { const w = cur.w + pt.w; cur.p = (cur.p * cur.w + pt.p * pt.w) / w; cur.w = w; }
+  }
+  const pts = [...byT.values()].sort((a, b) => a.t - b.t);
   const blocks = [];
   for (const pt of pts) {
     blocks.push({ ts: [pt.t], p: pt.p, w: pt.w });
@@ -89,8 +140,7 @@ export function isotonic(points) {
   }
   const out = [];
   for (const b of blocks) for (const t of b.ts) out.push({ t, p: b.p });
-  // collapse duplicate deadlines
-  return out.filter((pt, i) => i === out.length - 1 || out[i + 1].t !== pt.t);
+  return out;
 }
 
 // P(released by `target`), interpolating survival at a constant hazard between points.
@@ -126,7 +176,7 @@ export function medianDate(curve, now) {
   return null;
 }
 
-export function buildModels(events, now) {
+export function buildModels(events, now, Q = QUALITY) {
   const groups = new Map();
   for (const ev of events) {
     if (!isReleaseEvent(ev)) continue;
@@ -139,25 +189,34 @@ export function buildModels(events, now) {
 
   const models = [];
   for (const g of groups.values()) {
-    const points = g.events.flatMap(ev => eventPoints(ev, now));
-    if (!points.length) continue;
+    const results = g.events.map(ev => eventPoints(ev, now, Q));
+    let points = results.flatMap(r => r.points);
+    const dropped = results.reduce((s, r) => s + r.dropped, 0);
+    const notes = [...new Set(results.map(r => r.reason).filter(Boolean))];
+    let lowConfidence = false;
+    if (!points.length) {
+      // Nothing liquid: fall back to the raw ladder prices, flagged as low confidence.
+      points = g.events.filter(ev => !ev.negRisk).flatMap(ev => openMarkets(ev, now)
+        .map(m => ({ t: deadline(m.endDate), p: yesPrice(m), w: (m.volumeNum || 0) + 1 })));
+      if (!points.length) continue;
+      lowConfidence = true;
+    }
     const curve = isotonic(points);
     const p7 = probBy(curve, now, now + 7 * DAY);
     const p30 = probBy(curve, now, now + 30 * DAY);
     const main = [...g.events].sort((a, b) => (b.volume || 0) - (a.volume || 0))[0];
-    const markets = g.events.flatMap(ev => (ev.markets || [])
-      .filter(m => !m.closed && yesPrice(m) !== null && Date.parse(m.endDate) > now)
-      .map(m => ({
-        id: String(m.id),
-        q: m.question,
-        label: m.groupItemTitle || '',
-        price: yesPrice(m),
-        vol: Math.round(m.volumeNum || 0),
-        d1: m.oneDayPriceChange ?? null,
-        d7: m.oneWeekPriceChange ?? null,
-        end: m.endDate,
-        url: `https://polymarket.com/event/${ev.slug}`,
-      })));
+    const markets = g.events.flatMap(ev => openMarkets(ev, now).map(m => ({
+      id: String(m.id),
+      q: m.question,
+      kind: marketKind(ev, m),
+      deadline: deadline(m.endDate),
+      price: yesPrice(m),
+      vol: Math.round(m.volumeNum || 0),
+      spread: spreadOf(m),
+      liquid: isLiquid(m, Q),
+      d1: m.oneDayPriceChange ?? null,
+      url: `https://polymarket.com/event/${ev.slug}`,
+    })));
     const volume = markets.reduce((s, m) => s + m.vol, 0);
     models.push({
       key: g.key,
@@ -169,7 +228,10 @@ export function buildModels(events, now) {
       lastDeadline: curve.length ? curve[curve.length - 1].t : null,
       curve: curve.map(c => ({ t: c.t, p: round(c.p) })),
       volume,
-      thin: volume < 2000,
+      thin: lowConfidence || volume < 2000,
+      lowConfidence,
+      ignored: dropped,
+      notes,
       url: `https://polymarket.com/event/${main.slug}`,
       markets,
     });
@@ -177,37 +239,51 @@ export function buildModels(events, now) {
   return models.sort((a, b) => (b.p30 ?? 0) - (a.p30 ?? 0));
 }
 
-// P(at least one release from each lab in 30 days), assuming models are independent.
+// Per lab: its single most likely model in the next 30 days. (Combining a lab's models
+// as if independent overstates it badly — "next Opus" and "next Sonnet" move together.)
 export function labSummary(models) {
   return LABS.map(lab => {
     const ms = models.filter(m => m.lab === lab.id && m.p30 != null);
-    const anyP30 = ms.length ? 1 - ms.reduce((s, m) => s * (1 - m.p30), 1) : null;
     const top = [...ms].sort((a, b) => b.p30 - a.p30)[0] || null;
-    return { id: lab.id, name: lab.name, anyP30: round(anyP30), top: top ? top.key : null, count: ms.length };
+    return { id: lab.id, name: lab.name, best: top ? top.p30 : null, bestAtLeast: top ? top.p30AtLeast : false,
+      top: top ? top.key : null, count: ms.length };
   });
 }
 
 function round(v) { return v == null ? null : Math.round(v * 1000) / 1000; }
 
-// ---------- Big-move detection ----------
+// ---------- Changes over time & big-move detection ----------
 export const THRESHOLDS = {
-  model24h: 0.15,     // model's 30-day probability moves 15+ points vs ~24h ago
-  modelHour: 0.10,    // ...or 10+ points since the previous hourly run
-  market24h: 0.15,    // a single market moves 15+ points in 24h (Polymarket's own figure)
-  marketMinVol: 1000, // ignore markets with < $1k traded
-  dedupeHours: 24,    // don't repeat the same alert within this window
+  model24h: 0.15,      // a model's 7- or 30-day odds move 15+ points vs ~a day ago
+  modelLastRun: 0.10,  // ...or 10+ points since the previous run (if that was < 12h ago)
+  market24h: 0.15,     // a single liquid "released by" market moves 15+ points in 24h
+  marketMinVol: 2500,  // ...with at least $2.5k traded
+  marketMaxSpread: 0.10, // ...and a bid-ask spread of 10 points or less
+  dedupeHours: 24,     // don't repeat the same alert within this window
+  keepDays: 3,         // drop alerts older than this
 };
 
-// history: { ts: [ms...], series: { key: { name, lab, p7: [...], p30: [...] } } }
-export function valueAt(history, key, field, targetTs, toleranceMs) {
+// The snapshot closest to `target` (within `tol`), as { i, ts } or null.
+export function snapshotNear(history, target, tol) {
+  let best = null, gap = Infinity;
+  history.ts.forEach((t, i) => { const g = Math.abs(t - target); if (g < gap) { gap = g; best = i; } });
+  return best != null && gap <= tol ? { i: best, ts: history.ts[best] } : null;
+}
+
+export function valueAt(history, key, field, target, tol) {
+  const snap = snapshotNear(history, target, tol);
   const s = history.series[key];
-  if (!s) return null;
-  let best = null, bestGap = Infinity;
-  history.ts.forEach((t, i) => {
-    const gap = Math.abs(t - targetTs);
-    if (gap < bestGap && s[field][i] != null) { best = s[field][i]; bestGap = gap; }
-  });
-  return bestGap <= toleranceMs ? best : null;
+  if (!snap || !s) return null;
+  const v = s[field][snap.i];
+  return v == null ? null : { v, ts: snap.ts };
+}
+
+// Change vs roughly a day ago. GitHub's scheduler can skip hours, so accept any
+// snapshot 16-32h old and report how long the window actually was.
+export function dayChange(history, m, field, now) {
+  const ref = valueAt(history, m.key, field, now - DAY, 8 * HOUR);
+  if (!ref || m[field] == null) return null;
+  return { d: round(m[field] - ref.v), hours: Math.round((now - ref.ts) / HOUR), from: ref.v };
 }
 
 export function detectMoves(models, history, now, T = THRESHOLDS) {
@@ -216,17 +292,19 @@ export function detectMoves(models, history, now, T = THRESHOLDS) {
   for (const m of models) {
     for (const field of ['p30', 'p7']) {
       if (m[field] == null) continue;
-      const ago = valueAt(history, m.key, field, now - DAY, 3 * 3600000);
-      if (ago != null && Math.abs(m[field] - ago) >= T.model24h) {
-        alerts.push(alert('model', m, field, ago, m[field], '24h', now));
-      } else if (lastTs && now - lastTs < 3 * 3600000) {
+      const day = dayChange(history, m, field, now);
+      if (day && Math.abs(day.d) >= T.model24h) {
+        alerts.push(alert(m, field, day.from, m[field], `${day.hours}h`, now));
+      } else if (lastTs && now - lastTs < 12 * HOUR) {
         const prev = valueAt(history, m.key, field, lastTs, 60000);
-        if (prev != null && Math.abs(m[field] - prev) >= T.modelHour)
-          alerts.push(alert('model', m, field, prev, m[field], '1h', now));
+        if (prev && Math.abs(m[field] - prev.v) >= T.modelLastRun)
+          alerts.push(alert(m, field, prev.v, m[field], `${Math.max(1, Math.round((now - lastTs) / HOUR))}h`, now));
       }
     }
     for (const mk of m.markets) {
-      if (mk.vol < T.marketMinVol || mk.d1 == null || Math.abs(mk.d1) < T.market24h) continue;
+      if (mk.kind !== 'by' || mk.d1 == null || Math.abs(mk.d1) < T.market24h) continue;
+      if (mk.vol < T.marketMinVol || mk.spread == null || mk.spread > T.marketMaxSpread) continue;
+      if (mk.deadline - now < DAY) continue;   // markets in their last day collapse to 0/100 anyway
       alerts.push({
         id: `market:${mk.id}:${mk.d1 > 0 ? 'up' : 'down'}`,
         kind: 'market', ts: now, lab: m.lab, model: m.name, key: m.key,
@@ -237,11 +315,11 @@ export function detectMoves(models, history, now, T = THRESHOLDS) {
   return alerts;
 }
 
-function alert(kind, m, field, from, to, window, now) {
+function alert(m, field, from, to, window, now) {
   const horizon = field === 'p7' ? '7 days' : '30 days';
   return {
     id: `model:${m.key}:${field}:${to > from ? 'up' : 'down'}`,
-    kind, ts: now, lab: m.lab, model: m.name, key: m.key,
+    kind: 'model', ts: now, lab: m.lab, model: m.name, key: m.key,
     text: `${m.name}: chance of release within ${horizon}`,
     from: round(from), to: round(to), window, url: m.url,
   };
@@ -249,26 +327,33 @@ function alert(kind, m, field, from, to, window, now) {
 
 export function mergeAlerts(existing, fresh, now, T = THRESHOLDS, max = 200) {
   const recent = new Map();
-  for (const a of existing) if (now - a.ts < T.dedupeHours * 3600000 && !recent.has(a.id)) recent.set(a.id, a);
+  for (const a of existing) if (now - a.ts < T.dedupeHours * HOUR && !recent.has(a.id)) recent.set(a.id, a);
   const added = fresh.filter(a => !recent.has(a.id));
-  return { added, all: [...added, ...existing].slice(0, max) };
+  const all = [...added, ...existing].filter(a => now - a.ts < T.keepDays * DAY).slice(0, max);
+  return { added, all };
 }
 
-export function appendHistory(history, models, now, keepDays = 45) {
+// Appends a snapshot. Runs closer together than `minGap` replace the last snapshot
+// instead, so frequent runs don't bloat the file.
+export function appendHistory(history, models, now, keepDays = 45, minGap = 45 * 60000) {
   const h = { ts: [...history.ts], series: JSON.parse(JSON.stringify(history.series)) };
-  h.ts.push(now);
+  const replace = h.ts.length && now - h.ts[h.ts.length - 1] < minGap;
+  if (replace) {
+    h.ts[h.ts.length - 1] = now;
+    for (const s of Object.values(h.series)) { s.p7.pop(); s.p30.pop(); }
+  } else h.ts.push(now);
   const n = h.ts.length;
   for (const m of models) {
     if (!h.series[m.key]) h.series[m.key] = { name: m.name, lab: m.lab, p7: Array(n - 1).fill(null), p30: Array(n - 1).fill(null) };
     const s = h.series[m.key];
     s.name = m.name; s.lab = m.lab;
+    while (s.p7.length < n - 1) { s.p7.push(null); s.p30.push(null); }
     s.p7.push(m.p7); s.p30.push(m.p30);
   }
   for (const s of Object.values(h.series)) {
     while (s.p7.length < n) s.p7.push(null);
     while (s.p30.length < n) s.p30.push(null);
   }
-  // prune old entries
   const cutoff = now - keepDays * DAY;
   const drop = h.ts.findIndex(t => t >= cutoff);
   if (drop > 0) {
