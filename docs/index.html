@@ -306,6 +306,15 @@ async function goLive() {
         if (page.length < 100) break;
       }
     }
+    // Events the hourly job found under other tags: fetch those directly by name.
+    const have = new Set([...byId.values()].map(ev => ev.slug));
+    const missing = new Set(state.data.models.flatMap(m => (m.markets || []).map(x => x.url))
+      .map(u => (u || '').split('/event/')[1]).filter(slug => slug && !have.has(slug)));
+    for (const slug of [...missing].slice(0, 15)) {
+      const r = await fetch(`${API}/events?slug=${encodeURIComponent(slug)}`);
+      if (!r.ok) continue;
+      for (const ev of await r.json()) if (isReleaseEvent(ev) && !ev.closed) byId.set(ev.id, ev);
+    }
     const now = Date.now();
     const models = buildModels([...byId.values()], now);
     if (!models.length) return;
