@@ -39,7 +39,10 @@ jobs:
           NOTIFY: 'true'      # set to 'false' to stop the big-move issues
 
       - name: Share the maths with the page (for live refresh in the browser)
-        run: cp scripts/core.mjs docs/core.js
+        run: |
+          cp scripts/core.mjs docs/core.js
+          # make browsers fetch the new maths after each deploy instead of a cached copy
+          sed -i "s#from './core.js'#from './core.js?v=${GITHUB_SHA::7}'#" docs/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
