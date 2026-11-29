@@ -16,6 +16,7 @@ export const QUALITY = {
   bigVolume: 5000,        // ...unless the market has traded at least this much
   bucketSumMin: 0.85,     // a set of daily "released on" buckets must sum to ~100%
   bucketSumMax: 1.2,      //   (brand-new sets often sit at 300-400% before anyone trades)
+  thinWeight: 1,          // weight of a thinly traded price (a liquid one counts its $ volume)
 };
 
 const RELEASE_RE = /\b(released|made available)\s+(by|on)\b/i;
@@ -89,7 +90,7 @@ const openMarkets = (event, now) => (event.markets || []).filter(m =>
 // Returns { points, dropped } where dropped says why markets were ignored.
 export function eventPoints(event, now, Q = QUALITY) {
   const open = openMarkets(event, now);
-  if (!open.length) return { points: [], dropped: 0, reason: null };
+  if (!open.length) return { points: [], dropped: 0, thin: 0, reason: null };
 
   if (event.negRisk) {
     // Mutually exclusive daily buckets + a "no release by X" catch-all.
@@ -98,7 +99,7 @@ export function eventPoints(event, now, Q = QUALITY) {
     const none = open.find(isNoReleaseBucket);
     const total = buckets.reduce((s, m) => s + yesPrice(m), 0) + (none ? yesPrice(none) : 0);
     if (!none || total < Q.bucketSumMin || total > Q.bucketSumMax)
-      return { points: [], dropped: open.length, reason: `daily prices sum to ${Math.round(total * 100)}%` };
+      return { points: [], dropped: open.length, thin: 0, reason: `daily prices sum to ${Math.round(total * 100)}%` };
     const w = open.reduce((s, m) => s + (m.volumeNum || 0), 0) + 1;
     let cum = 0;
     // One point per day. The "no release by X" price is already implied by the last
@@ -108,14 +109,16 @@ export function eventPoints(event, now, Q = QUALITY) {
       return { t: deadline(m.endDate), p: Math.min(cum, 1), w };
     });
     if (!points.length) points.push({ t: deadline(none.endDate), p: Math.max(0, 1 - yesPrice(none)), w });
-    return { points, dropped: 0, reason: null };
+    return { points, dropped: 0, thin: 0, reason: null };
   }
-  // Cumulative "released by <date>?" ladder: keep only prices someone is actually trading at.
-  const liquid = open.filter(m => isLiquid(m, Q));
+  // Cumulative "released by <date>?" ladder. Well-traded prices are weighted by volume;
+  // thinly traded ones get a token weight, so they only fill gaps where nothing better exists.
   return {
-    points: liquid.map(m => ({ t: deadline(m.endDate), p: yesPrice(m), w: (m.volumeNum || 0) + 1 })),
-    dropped: open.length - liquid.length,
-    reason: open.length > liquid.length ? 'wide bid-ask spread, little volume' : null,
+    points: open.map(m => ({ t: deadline(m.endDate), p: yesPrice(m),
+      w: isLiquid(m, Q) ? (m.volumeNum || 0) + 1 : Q.thinWeight })),
+    dropped: 0,
+    thin: open.filter(m => !isLiquid(m, Q)).length,
+    reason: null,
   };
 }
 
@@ -190,17 +193,13 @@ export function buildModels(events, now, Q = QUALITY) {
   const models = [];
   for (const g of groups.values()) {
     const results = g.events.map(ev => eventPoints(ev, now, Q));
-    let points = results.flatMap(r => r.points);
+    const points = results.flatMap(r => r.points);
     const dropped = results.reduce((s, r) => s + r.dropped, 0);
+    const thinCount = results.reduce((s, r) => s + (r.thin || 0), 0);
     const notes = [...new Set(results.map(r => r.reason).filter(Boolean))];
-    let lowConfidence = false;
-    if (!points.length) {
-      // Nothing liquid: fall back to the raw ladder prices, flagged as low confidence.
-      points = g.events.filter(ev => !ev.negRisk).flatMap(ev => openMarkets(ev, now)
-        .map(m => ({ t: deadline(m.endDate), p: yesPrice(m), w: (m.volumeNum || 0) + 1 })));
-      if (!points.length) continue;
-      lowConfidence = true;
-    }
+    if (!points.length) continue;
+    // Nothing well traded at all: the curve rests on thin prices only.
+    const lowConfidence = points.every(pt => pt.w <= Q.thinWeight);
     const curve = isotonic(points);
     const p7 = probBy(curve, now, now + 7 * DAY);
     const p30 = probBy(curve, now, now + 30 * DAY);
@@ -231,6 +230,7 @@ export function buildModels(events, now, Q = QUALITY) {
       thin: lowConfidence || volume < 2000,
       lowConfidence,
       ignored: dropped,
+      thinUsed: thinCount,
       notes,
       url: `https://polymarket.com/event/${main.slug}`,
       markets,
