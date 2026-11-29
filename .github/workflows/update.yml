@@ -2,7 +2,7 @@ name: Update release radar
 
 on:
   schedule:
-    - cron: '17 * * * *'   # every hour at :17 (GitHub may delay runs a little at busy times)
+    - cron: '7,27,47 * * * *'   # asks every 20 min; GitHub often runs scheduled jobs late or skips some
   workflow_dispatch:        # lets you press "Run workflow" by hand
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - id: pages
         uses: actions/configure-pages@v5
@@ -37,6 +37,9 @@ jobs:
           PRIOR_URL: ${{ steps.pages.outputs.base_url }}/data/
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NOTIFY: 'true'      # set to 'false' to stop the big-move issues
+
+      - name: Share the maths with the page (for live refresh in the browser)
+        run: cp scripts/core.mjs docs/core.js
 
       - uses: actions/upload-pages-artifact@v3
         with:
