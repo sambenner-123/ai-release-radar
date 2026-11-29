@@ -4,392 +4,636 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Release Radar</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23257de0%22/%3E%3C/svg%3E">
+<meta name="description" content="What Polymarket traders think the frontier AI labs will release next, and when.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232f5bc4%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <style>
-.rr {
+:root {
   color-scheme: light;
-  --page: #f9f9f9; --surface: #ffffff;
-  --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
-  --ring: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04);
-  --up: #006c10; --down: #c0392b; --accent: #257de0;
+  --bg: #f4f6f9; --surface: #ffffff; --raised: #fbfcfd;
+  --ink: #14171f; --ink-2: #5a6272; --ink-3: #8a92a1;
+  --rule: #e2e6ec; --axis: #c5cbd5; --wash: rgba(20,23,31,0.035);
+  --up: #16794a; --down: #c2412d; --accent: #2f5bc4; --focus: #2f5bc4;
+  --s0: #eef2fb; --s1: #c9d6f5; --s2: #93aeeb; --s3: #5b83db; --s4: #2f5bc4; --s5: #1d3c8f;
   --openai: #257de0; --anthropic: #f47230; --google: #00b894;
   --xai: #f2a600; --meta: #ee7fac; --deepseek: #008a17;
 }
 @media (prefers-color-scheme: dark) {
-  .rr {
+  :root {
     color-scheme: dark;
-    --page: #0b0b0b; --surface: #191919;
-    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
-    --ring: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
-    --up: #53c556; --down: #eb6263; --accent: #338ced;
+    --bg: #0e1117; --surface: #161a22; --raised: #1a1f28;
+    --ink: #e8ebf1; --ink-2: #9aa3b2; --ink-3: #6c7586;
+    --rule: #262c37; --axis: #3a4250; --wash: rgba(255,255,255,0.04);
+    --up: #53c58a; --down: #ef7a66; --accent: #7fa2f0; --focus: #9bb8ff;
+    --s0: #1b2232; --s1: #233559; --s2: #2f4f8f; --s3: #4570c8; --s4: #6e95e8; --s5: #a9c2ff;
     --openai: #338ced; --anthropic: #e76624; --google: #00a888;
     --xai: #d28e05; --meta: #e24d8b; --deepseek: #0aac23;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); }
-.rr { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--page);
-  max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
-.rr h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
-.rr h2 { font-size: 15px; margin: 0 0 10px; }
-.rr .sub { color: var(--ink-2); font-size: 13px; }
-.rr .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
-.rr section { margin-top: 18px; }
-.rr header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+html, body { margin: 0; background: var(--bg); }
+body { font: 15px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 28px 18px 56px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; }
+.muted { color: var(--ink-2); }
+.small { font-size: 13px; }
+h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 0; font-weight: 700; }
+h2 { font-size: 18px; letter-spacing: -0.01em; margin: 0; font-weight: 600; }
+.sec { margin-top: 30px; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; }
 
-.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.chip { border: 1px solid var(--ring); background: var(--surface); color: var(--ink); border-radius: 999px;
-  padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.chip[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+/* header */
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.lede { margin: 6px 0 0; color: var(--ink-2); max-width: 60ch; }
+.status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.status.live i { background: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent); }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 22px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--surface); font-size: 14px; }
+.chip b { font-weight: 600; }
+.chip .val { color: var(--ink-2); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip[aria-pressed="true"] .val { color: inherit; opacity: .75; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.opts { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.opts select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; }
+.opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-.tile .k { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
-.tile .v { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
-.tile .m { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+/* hero timeline */
+.hero { padding: 18px 18px 10px; }
+.hero-note { margin: 4px 0 14px; }
+.lanes { position: relative; }
+.lane { display: grid; grid-template-columns: minmax(130px, 210px) 1fr 54px; gap: 12px; align-items: center; padding: 7px 0; }
+.lane + .lane { border-top: 1px solid var(--rule); }
+.lane-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lane-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.lane-strip { position: relative; height: 30px; cursor: crosshair; }
+.lane-strip svg { display: block; width: 100%; height: 30px; overflow: visible; }
+.lane-p { text-align: right; font-weight: 600; font-size: 17px; }
+.axis-row { display: grid; grid-template-columns: minmax(130px, 210px) 1fr 54px; gap: 12px; }
+.axis-row svg { display: block; width: 100%; height: 22px; overflow: visible; }
+.axis-row text { fill: var(--ink-2); font-size: 11px; }
+.legend-ramp { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.legend-ramp .ramp { width: 120px; height: 8px; border-radius: 4px; }
+.tip { position: absolute; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0,0,0,.14); display: none; }
 
-.labs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.lab .name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.lab .v { font-size: 22px; font-weight: 650; margin-top: 4px; }
-.lab .top { color: var(--ink-2); font-size: 12px; }
-
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
-th.num, td.num { text-align: right; }
-th button { all: unset; cursor: pointer; }
-th button[aria-sort]::after { content: " ↓"; }
-td { padding: 9px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
-tr.model { cursor: pointer; }
-tr.model:hover td { background: var(--wash); }
-.mname { display: flex; align-items: center; gap: 8px; }
-.mname .lab-label { color: var(--ink-2); font-size: 12px; }
-.pcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.bar { width: 60px; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.tag { font-size: 11px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
-.delta { white-space: nowrap; }
+/* model list */
+.list { overflow: hidden; }
+.list-head, .row { display: grid; grid-template-columns: 1fr 104px 104px 92px 76px 22px; gap: 10px; align-items: center; padding: 0 16px; }
+.list-head { font-size: 12.5px; color: var(--ink-2); padding-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.list-head .r, .row .r { text-align: right; }
+.row { width: 100%; background: none; border: 0; text-align: left; cursor: pointer; padding-top: 11px; padding-bottom: 11px; }
+.row:hover { background: var(--wash); }
+.item + .item .row { border-top: 1px solid var(--rule); }
+.mname { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mname .n { font-weight: 500; }
+.mname .l { font-size: 12.5px; color: var(--ink-2); }
+.tag { font-size: 11.5px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 5px; padding: 0 5px; margin-left: 6px; font-weight: 400; }
+.pc { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.pc .bar { width: 44px; height: 5px; border-radius: 3px; background: var(--s0); overflow: hidden; }
+.pc .bar i { display: block; height: 100%; background: var(--s4); border-radius: 3px; }
+.delta { white-space: nowrap; font-size: 14px; }
 .delta.up { color: var(--up); } .delta.down { color: var(--down); }
-.detail td { background: var(--wash); font-size: 13px; }
-.detail ul { margin: 0; padding-left: 18px; }
-.detail li { margin: 2px 0; }
-.scroll { overflow-x: auto; }
+.chev { color: var(--ink-3); transition: transform .15s; justify-self: end; }
+.row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.detail { padding: 6px 16px 18px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; background: var(--raised); border-top: 1px solid var(--rule); }
+.detail h3 { font-size: 13px; font-weight: 600; margin: 8px 0 6px; color: var(--ink-2); }
+.curve svg { display: block; width: 100%; }
+.curve text { fill: var(--ink-2); font-size: 11px; }
+.dates { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 18px; font-size: 14px; }
+.dates li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; break-inside: avoid; }
+.dates b { font-weight: 600; }
+.foot { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.foot p { margin: 2px 0; }
+.hidden-note { padding: 10px 16px; font-size: 13.5px; color: var(--ink-2); border-top: 1px solid var(--rule); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
+.empty { padding: 26px 16px; text-align: center; color: var(--ink-2); }
 
-.chart { position: relative; }
-.chart svg { display: block; width: 100%; }
-.chart .axis text { fill: var(--ink-2); font-size: 11px; }
-.chart .axis path, .chart .axis line { stroke: var(--axis); }
-.chart .grid line { stroke: var(--grid); }
-.chart .grid path { display: none; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px;
-  padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 160px; z-index: 5; }
-.tip .row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.tip .row b { min-width: 34px; display: inline-block; }
-.empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+/* alerts */
+.alerts { list-style: none; margin: 0; padding: 0 16px; }
+.alerts li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; padding: 12px 0; align-items: start; }
+.alerts li + li { border-top: 1px solid var(--rule); }
+.alerts .arr { font-weight: 700; line-height: 1.5; }
+.alerts .arr.up { color: var(--up); } .alerts .arr.down { color: var(--down); }
+.alerts .move { font-weight: 600; }
+.alerts .when { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 
-.alerts { list-style: none; margin: 0; padding: 0; }
-.alerts li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--grid); align-items: start; }
-.alerts .arrow { font-weight: 700; }
-.alerts .arrow.up { color: var(--up); } .alerts .arrow.down { color: var(--down); }
-.alerts .when { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
-.alerts .move { font-variant-numeric: tabular-nums; font-weight: 600; }
-.rr a { color: var(--accent); text-decoration: none; }
-.rr a:hover { text-decoration: underline; }
-.notes { color: var(--ink-2); font-size: 12px; }
-.notes p { margin: 6px 0; }
-@media (max-width: 560px) {
-  .hide-sm { display: none; }
-  .bar { width: 36px; }
-  .tile .v { font-size: 28px; }
+/* trend */
+.trend { padding: 14px 16px; position: relative; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--rule); background: var(--surface); cursor: pointer; }
+.toggle[aria-pressed="false"] { opacity: .45; }
+#trend > svg { display: block; width: 100%; }
+.toggle svg { flex: none; }
+.trend .axis text { fill: var(--ink-2); font-size: 11px; }
+.trend .axis path, .trend .axis line { stroke: var(--axis); }
+.trend .grid line { stroke: var(--rule); }
+.trend .grid path { display: none; }
+
+details.method { margin-top: 30px; font-size: 14px; color: var(--ink-2); }
+details.method summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+details.method p { max-width: 75ch; }
+
+@media (max-width: 720px) {
+  .wrap { padding: 20px 14px 48px; }
+  h1 { font-size: 25px; }
+  .lane, .axis-row { grid-template-columns: 1fr 46px; }
+  .lane-name { grid-column: 1 / -1; }
+  .axis-row > div:first-child { display: none; }
+  .lane { row-gap: 4px; }
+  .list-head { display: none; }
+  .row { grid-template-columns: 1fr auto auto 18px; row-gap: 6px; }
+  .row .c-name { grid-column: 1 / -1; }
+  .row .c-median, .row .c-delta { display: none; }
+  .pc .bar { display: none; }
+  .row .c-p7, .row .c-p30 { display: flex; align-items: baseline; gap: 6px; }
+  .row .c-p7::before { content: "7 days"; color: var(--ink-2); font-size: 13px; }
+  .row .c-p30::before { content: "30 days"; color: var(--ink-2); font-size: 13px; margin-left: 8px; }
+  .detail { grid-template-columns: 1fr; gap: 6px; }
 }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>
 </head>
 <body>
-<div class="rr" id="app">
-  <header>
-    <h1>AI Release Radar</h1>
-    <div class="sub" id="updated">Loading…</div>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>AI Release Radar</h1>
+      <p class="lede">When the frontier labs are likely to ship their next models, read from Polymarket’s betting odds.</p>
+    </div>
+    <div class="status" id="status"><i></i><span>Loading</span></div>
   </header>
-  <div class="sub">What Polymarket traders think the frontier labs will ship next. Refreshed hourly.</div>
-  <div class="filters" id="filters" role="group" aria-label="Filter by lab"></div>
 
-  <section class="tiles" id="tiles"></section>
+  <div class="controls">
+    <div class="chips" id="chips" role="group" aria-label="Filter by lab"></div>
+    <div class="opts">
+      <label>Sort
+        <select id="sort">
+          <option value="p30">Most likely in 30 days</option>
+          <option value="p7">Most likely in 7 days</option>
+          <option value="median">Soonest 50/50 date</option>
+          <option value="delta">Biggest 1-day move</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="thin"> Show thin markets</label>
+    </div>
+  </div>
 
-  <section>
-    <h2>By lab: chance of at least one release in 30 days</h2>
-    <div class="labs" id="labs"></div>
+  <section class="sec panel hero" aria-labelledby="h-next">
+    <h2 id="h-next">The next 30 days</h2>
+    <p class="hero-note small muted">Shading builds up as the chance each model is out by that day rises. The tick marks the day it passes 50%.</p>
+    <div class="lanes" id="lanes"></div>
+    <div class="legend-ramp"><span>0%</span><span class="ramp" id="ramp"></span><span>100% chance it’s out</span></div>
   </section>
 
-  <section class="card">
-    <h2>Models ranked</h2>
-    <div class="sub" style="margin-bottom:8px">Tap a row to see the underlying markets. “+” means a floor: the markets don’t reach that far out yet.</div>
-    <div class="scroll"><table id="table"></table></div>
+  <section class="sec" aria-labelledby="h-models">
+    <div class="sec-head"><h2 id="h-models">All models</h2><span class="small muted">Tap a model for its release curve</span></div>
+    <div class="panel list" id="list"></div>
   </section>
 
-  <section class="card">
-    <h2>30-day release odds over time</h2>
-    <div class="legend" id="legend"></div>
-    <div class="chart" id="chart"></div>
+  <section class="sec" aria-labelledby="h-moves">
+    <div class="sec-head"><h2 id="h-moves">Big moves</h2><span class="small muted" id="moves-rule"></span></div>
+    <div class="panel"><ul class="alerts" id="alerts"></ul></div>
   </section>
 
-  <section class="card">
-    <h2>Big moves</h2>
-    <div class="sub" id="alert-rule" style="margin-bottom:6px"></div>
-    <ul class="alerts" id="alerts"></ul>
+  <section class="sec" aria-labelledby="h-trend">
+    <div class="sec-head"><h2 id="h-trend">How the 30-day odds have moved</h2><span class="small muted">Tap a name to hide or show it</span></div>
+    <div class="panel trend"><div class="toggles" id="toggles"></div><div id="trend"></div></div>
   </section>
 
-  <section class="notes">
-    <p><b>How the numbers work.</b> For each model, every open “released by …?” and daily “released on …?” market is turned into a point on one release-date curve (daily buckets are cumulated and normalised). A volume-weighted isotonic fit makes the curve non-decreasing, and between market deadlines the chance is interpolated at a constant hazard rate. The 7- and 30-day figures are read off that curve; “50/50 by” is where it crosses 50%.</p>
-    <p>“By lab” combines a lab’s models assuming they’re independent, so treat it as rough. “Thin” marks models with under $2k traded across their open markets. Prices are Polymarket’s displayed probabilities, not advice.</p>
-  </section>
+  <details class="method">
+    <summary>How the numbers are worked out</summary>
+    <p>Polymarket runs two kinds of market for each upcoming model: “released by [date]?” and daily “released on [date]?”. Every market still trading is turned into one point on a single release-date curve: the chance the model is out by that date. Daily markets are added up and scaled so the set sums to 100%. Markets that close on the same calendar day are averaged, weighted by how much has been traded in each.</p>
+    <p>Prices nobody is really trading at are left out. A “released by” market needs a bid-ask spread of 15 points or less, or $5k+ traded. A set of daily markets is only used once its prices add up to roughly 100%; brand-new sets often sit at 300–400% before anyone trades them. The curve is then forced never to go down over time (a volume-weighted isotonic fit). Between market dates the chance is spread at a constant daily rate, a constant hazard rate.</p>
+    <p>The 7- and 30-day figures are read off that curve. “50/50 by” is where it passes 50%. A “+” means the markets stop short of that horizon, so the figure is a floor. “Thin” marks models with under $2k traded across their markets. Prices load live from Polymarket when you open the page; if that fails you see the last saved snapshot, which also feeds the history and big-move alerts. Not financial advice.</p>
+  </details>
 </div>
+<div class="tip" id="tip"></div>
 
-<script>
-(() => {
-  const DAY = 86400000;
-  const state = { lab: 'all', sort: 'p30', open: new Set(), data: null, history: null, alerts: [] };
-  const $ = id => document.getElementById(id);
-  const pct = v => v == null ? '–' : `${Math.round(v * 100)}%`;
-  const pctAt = (v, atLeast) => v == null ? '–' : pct(v) + (atLeast ? '+' : '');
-  const labVar = id => `var(--${id})`;
-  const labName = id => (state.data.labs.find(l => l.id === id) || { name: id }).name;
-  const el = (tag, props = {}, ...kids) => {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') n.className = v;
-      else if (k === 'style') n.style.cssText = v;
-      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
-      else n.setAttribute(k, v);
-    }
-    for (const kid of kids.flat()) if (kid != null) n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-    return n;
-  };
-  const dot = lab => el('span', { class: 'dot', style: `background:${labVar(lab)}` });
-  const safeUrl = u => /^https:\/\//.test(u || '') ? u : null;
-  const ago = ts => {
-    const m = Math.round((Date.now() - ts) / 60000);
-    if (m < 60) return `${m} min ago`;
-    const h = Math.round(m / 60);
-    return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
-  };
-  const fmtDate = ts => ts ? new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
-  const visible = () => state.data.models.filter(m => state.lab === 'all' || m.lab === state.lab);
+<script type="module">
+import { buildModels, labSummary, dayChange, isReleaseEvent } from './core.js';
 
-  async function load() {
-    const get = f => fetch(`data/${f}?t=${Date.now()}`).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [d, h, a] = await Promise.all([get('latest.json'), get('history.json'), get('alerts.json')]);
-    if (!d) { $('updated').textContent = 'No data yet — the first hourly run hasn’t finished.'; return; }
-    state.data = d; state.history = h || { ts: [], series: {} }; state.alerts = a || [];
-    $('updated').textContent = `Updated ${ago(d.updated)}`;
-    $('updated').title = new Date(d.updated).toLocaleString();
-    render();
+const DAY = 86400000;
+const state = { lab: 'all', sort: 'p30', thin: false, open: new Set(), hidden: new Set(),
+  data: null, history: { ts: [], series: {} }, alerts: [], live: false };
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const RAMP = () => ['--s0', '--s1', '--s2', '--s3', '--s4', '--s5'].map(css);
+const pct = v => v == null ? '–' : `${Math.round(v * 100)}%`;
+const pctAt = (v, atLeast) => v == null ? '–' : pct(v) + (atLeast ? '+' : '');
+const labColor = id => `var(--${id})`;
+const labName = id => (state.data?.labs.find(l => l.id === id) || { name: id }).name;
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : null;
+const tz = { timeZone: 'America/New_York' };   // market deadlines are New York calendar days
+const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...tz });
+const fmtDay = ts => new Date(ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...tz });
+const ago = ts => {
+  const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h}h ago` : `${Math.round(h / 24)} days ago`;
+};
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'style') n.style.cssText = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
   }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return n;
+};
+const dot = lab => el('span', { class: 'dot', style: `background:${labColor(lab)}` });
 
-  function render() { filters(); tiles(); labs(); table(); chart(); alerts(); }
-
-  function filters() {
-    const box = $('filters'); box.replaceChildren();
-    const opts = [{ id: 'all', name: 'All labs' }, ...state.data.labs];
-    for (const o of opts) box.append(el('button', {
-      class: 'chip', 'aria-pressed': String(state.lab === o.id),
-      onclick: () => { state.lab = o.id; render(); },
-    }, o.id === 'all' ? null : dot(o.id), o.name));
-  }
-
-  function tile(k, model, field) {
-    if (!model) return el('div', { class: 'card tile' }, el('div', { class: 'k' }, k), el('div', { class: 'v' }, '–'));
-    return el('div', { class: 'card tile' },
-      el('div', { class: 'k' }, k),
-      el('div', { class: 'v' }, pctAt(model[field], model[field + 'AtLeast'])),
-      el('div', { class: 'm' }, dot(model.lab), model.name, el('span', { class: 'sub' }, `· ${labName(model.lab)}`)));
-  }
-
-  function tiles() {
-    const ms = visible();
-    const by = f => [...ms].filter(m => m[f] != null).sort((a, b) => b[f] - a[f])[0];
-    const recent = state.alerts.filter(a => Date.now() - a.ts < DAY && (state.lab === 'all' || a.lab === state.lab));
-    $('tiles').replaceChildren(
-      tile('Most likely in the next 7 days', by('p7'), 'p7'),
-      tile('Most likely in the next 30 days', by('p30'), 'p30'),
-      el('div', { class: 'card tile' },
-        el('div', { class: 'k' }, 'Big moves, last 24h'),
-        el('div', { class: 'v' }, String(recent.length)),
-        el('div', { class: 'm sub' }, recent[0] ? `Latest: ${recent[0].model}` : 'Nothing unusual')));
-  }
-
-  function labs() {
-    const box = $('labs'); box.replaceChildren();
-    for (const s of state.data.labSummary) {
-      if (state.lab !== 'all' && s.id !== state.lab) continue;
-      const top = state.data.models.find(m => m.key === s.top);
-      box.append(el('div', { class: 'card lab' },
-        el('div', { class: 'name' }, dot(s.id), s.name),
-        el('div', { class: 'v' }, pct(s.anyP30)),
-        el('div', { class: 'top' }, top ? `Most likely: ${top.name} (${pctAt(top.p30, top.p30AtLeast)})` : 'No open markets')));
+// Chance released by time t, read off a model's curve (same method as the job: constant hazard between points).
+function probAt(m, t, now = Date.now()) {
+  const pts = [{ t: now, p: 0 }, ...(m.curve || []).filter(c => c.t > now)];
+  if (t <= now) return 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (t <= b.t) {
+      const f = (t - a.t) / (b.t - a.t), Sa = 1 - a.p, Sb = 1 - b.p;
+      if (Sa <= 0) return 1;
+      if (Sb <= 0) return a.p + f * (b.p - a.p);
+      return 1 - Sa * Math.pow(Sb / Sa, f);
     }
   }
+  return null;   // beyond the last market date: unknown
+}
 
-  function pcell(v, atLeast) {
-    return el('div', { class: 'pcell' },
-      el('span', {}, pctAt(v, atLeast)),
-      el('span', { class: 'bar hide-sm' }, el('i', { style: `width:${Math.round((v || 0) * 100)}%` })));
-  }
-  function delta(v) {
-    if (v == null) return el('span', { class: 'sub' }, '–');
-    const pts = Math.round(v * 100);
-    if (pts === 0) return el('span', { class: 'sub' }, '0');
-    return el('span', { class: `delta ${pts > 0 ? 'up' : 'down'}` }, `${pts > 0 ? '▲ +' : '▼ '}${pts}`);
-  }
+// ---------- data ----------
+async function load() {
+  const get = f => fetch(`data/${f}?t=${Date.now()}`).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [d, h, a] = await Promise.all([get('latest.json'), get('history.json'), get('alerts.json')]);
+  if (!d) { setStatus('No data yet. The first scheduled run hasn’t finished.'); return; }
+  state.data = d; state.history = h || { ts: [], series: {} }; state.alerts = a || [];
+  setStatus();
+  render();
+  goLive();
+}
 
-  function table() {
-    const ms = [...visible()].sort((a, b) => (b[state.sort] ?? -1) - (a[state.sort] ?? -1));
-    const sortBtn = (f, label) => el('button', Object.assign({ onclick: () => { state.sort = f; table(); } },
-      state.sort === f ? { 'aria-sort': 'descending' } : {}), label);
-    const thead = el('thead', {}, el('tr', {},
-      el('th', {}, 'Model'),
-      el('th', { class: 'num' }, sortBtn('p7', '7 days')),
-      el('th', { class: 'num' }, sortBtn('p30', '30 days')),
-      el('th', { class: 'num hide-sm' }, '50/50 by'),
-      el('th', { class: 'num', title: 'Change in 30-day odds over the last 24 hours, in percentage points' }, '24h Δ pts'),
-      el('th', { class: 'num hide-sm' }, 'Traded')));
-    const tbody = el('tbody');
-    for (const m of ms) {
-      const median = m.median ? fmtDate(m.median) : (m.lastDeadline ? `after ${fmtDate(m.lastDeadline)}` : '–');
-      tbody.append(el('tr', { class: 'model', tabindex: '0', 'aria-expanded': String(state.open.has(m.key)),
-        onclick: () => toggle(m.key), onkeydown: e => { if (e.key === 'Enter') toggle(m.key); } },
-        el('td', {}, el('div', { class: 'mname' }, dot(m.lab),
-          el('div', {}, m.name, m.thin ? el('span', { class: 'tag' }, 'thin') : null,
-            el('div', { class: 'lab-label' }, labName(m.lab))))),
-        el('td', { class: 'num' }, pcell(m.p7, m.p7AtLeast)),
-        el('td', { class: 'num' }, pcell(m.p30, m.p30AtLeast)),
-        el('td', { class: 'num hide-sm' }, median),
-        el('td', { class: 'num' }, delta(m.d24p30)),
-        el('td', { class: 'num hide-sm' }, `$${Math.round(m.volume / 1000)}k`)));
-      if (state.open.has(m.key)) {
-        const mk = [...m.markets].sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
-        tbody.append(el('tr', { class: 'detail' }, el('td', { colspan: '6' },
-          el('ul', {}, mk.map(x => el('li', {}, `${x.label || x.q}: `, el('b', {}, pct(x.price)),
-            x.d1 ? el('span', { class: 'sub' }, ` (${x.d1 > 0 ? '+' : ''}${Math.round(x.d1 * 100)} pts 24h)`) : null,
-            el('span', { class: 'sub' }, ` · $${x.vol.toLocaleString()} traded`)))),
-          safeUrl(m.url) ? el('a', { href: m.url, target: '_blank', rel: 'noopener' }, 'Open on Polymarket ↗') : null)));
+// Pull current prices straight from Polymarket and recompute in the browser.
+// If Polymarket refuses or is slow, the page keeps the last saved snapshot.
+async function goLive() {
+  try {
+    const API = 'https://gamma-api.polymarket.com';
+    const byId = new Map();
+    for (const tag of ['ai-releases', 'gpt-releases']) {
+      for (let offset = 0; offset < 1000; offset += 100) {
+        const r = await fetch(`${API}/events?tag_slug=${tag}&active=true&closed=false&limit=100&offset=${offset}`);
+        if (!r.ok) throw new Error(r.status);
+        const page = await r.json();
+        for (const ev of page) if (isReleaseEvent(ev)) byId.set(ev.id, ev);
+        if (page.length < 100) break;
       }
     }
-    if (!ms.length) tbody.append(el('tr', {}, el('td', { colspan: '6', class: 'empty' }, 'No open release markets for this lab.')));
-    $('table').replaceChildren(thead, tbody);
+    const now = Date.now();
+    const models = buildModels([...byId.values()], now);
+    if (!models.length) return;
+    for (const m of models) for (const f of ['p7', 'p30']) {
+      const c = dayChange(state.history, m, f, now);
+      m[`d24${f}`] = c ? c.d : null;
+      if (f === 'p30') m.d24hours = c ? c.hours : null;
+    }
+    state.data = { ...state.data, updated: now, models, labSummary: labSummary(models) };
+    state.live = true;
+    setStatus();
+    render();
+  } catch (e) { /* stay on the saved snapshot */ }
+}
+
+function setStatus(msg) {
+  const s = $('status');
+  s.classList.toggle('live', state.live);
+  s.lastChild.textContent = msg || (state.live ? 'Live from Polymarket' : `Snapshot from ${ago(state.data.updated)}`);
+  if (state.data) s.title = `Prices as of ${new Date(state.data.updated).toLocaleString()}`;
+}
+
+const byLab = m => state.lab === 'all' || m.lab === state.lab;
+const shown = () => state.data.models.filter(m => byLab(m) && (state.thin || !m.thin));
+const hiddenThin = () => state.data.models.filter(m => byLab(m) && !state.thin && m.thin).length;
+
+function sorted(ms) {
+  const key = {
+    p30: m => -(m.p30 ?? -1),
+    p7: m => -(m.p7 ?? -1),
+    median: m => m.median ?? (m.lastDeadline ? m.lastDeadline + 1e13 : 9e15),
+    delta: m => -Math.abs(m.d24p30 ?? 0),
+  }[state.sort];
+  return [...ms].sort((a, b) => key(a) - key(b));
+}
+
+// ---------- render ----------
+function render() { chips(); lanes(); list(); alerts(); trend(); }
+
+function chips() {
+  const box = $('chips'); box.replaceChildren();
+  const best = Object.fromEntries((state.data.labSummary || []).map(s => [s.id, s]));
+  const all = [{ id: 'all', name: 'All labs' }, ...state.data.labs];
+  for (const o of all) {
+    const s = best[o.id];
+    const val = s && s.best != null ? pctAt(s.best, s.bestAtLeast) : null;
+    box.append(el('button', {
+      class: 'chip', 'aria-pressed': String(state.lab === o.id),
+      title: s && s.top ? `Most likely ${o.name} release in 30 days` : null,
+      onclick: () => { state.lab = o.id; render(); },
+    }, o.id === 'all' ? null : dot(o.id), el('b', {}, o.name), val ? el('span', { class: 'val' }, val) : null));
   }
-  function toggle(k) { state.open.has(k) ? state.open.delete(k) : state.open.add(k); table(); }
+}
 
-  function chart() {
-    const box = $('chart'), legend = $('legend');
-    box.replaceChildren(); legend.replaceChildren();
-    const H = state.history;
-    const keys = visible().filter(m => m.p30 != null).slice().sort((a, b) => b.p30 - a.p30).slice(0, 5).map(m => m.key)
-      .filter(k => H.series[k]);
-    if (H.ts.length < 2 || !keys.length) {
-      box.append(el('div', { class: 'empty' }, 'The history builds up hourly. Check back in a few hours for the trend lines.'));
-      return;
-    }
-    // Same-lab models share a colour, so each gets its own dash pattern too.
-    const dashes = ['', '6 4', '2 3', '10 3 2 3'];
-    const seen = {};
-    const series = keys.map(k => {
-      const s = H.series[k]; seen[s.lab] = (seen[s.lab] || 0);
-      const dash = dashes[seen[s.lab]++ % dashes.length];
-      return { key: k, name: s.name, lab: s.lab, dash,
-        pts: H.ts.map((t, i) => ({ t, v: s.p30[i] })).filter(p => p.v != null) };
-    });
-    for (const s of series) {
-      // legend key: short line in the lab colour with that model's dash
-      const svg = d3.create('svg').attr('width', 22).attr('height', 10);
-      svg.append('line').attr('x1', 1).attr('x2', 21).attr('y1', 5).attr('y2', 5)
-        .attr('stroke', labVar(s.lab)).attr('stroke-width', 2).attr('stroke-dasharray', s.dash);
-      legend.append(el('span', {}, svg.node(), s.name));
-    }
+// The hero: one lane per model, shaded by the chance it's out by each day of the next 30.
+function lanes() {
+  const box = $('lanes'); box.replaceChildren();
+  const ramp = RAMP();
+  $('ramp').style.background = `linear-gradient(90deg, ${ramp.join(',')})`;
+  const color = d3.scaleLinear().domain(d3.range(ramp.length).map(i => i / (ramp.length - 1))).range(ramp).interpolate(d3.interpolateRgb).clamp(true);
+  const now = Date.now(), end = now + 30 * DAY;
+  const top = sorted(shown()).filter(m => m.p30 != null).slice(0, 6);
+  if (!top.length) { box.append(el('div', { class: 'empty' }, 'No models with open markets for this filter.')); return; }
 
-    const W = box.clientWidth || 600, Hh = W < 500 ? 220 : 280;
-    const m = { t: 10, r: W < 500 ? 12 : 120, b: 26, l: 38 };
-    const x = d3.scaleTime().domain(d3.extent(H.ts)).range([m.l, W - m.r]);
-    const y = d3.scaleLinear().domain([0, 1]).range([Hh - m.b, m.t]);
-    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${Hh}`).attr('height', Hh)
-      .attr('role', 'img').attr('aria-label', '30-day release probability over time');
-    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat(''));
-    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${Hh - m.b})`)
-      .call(d3.axisBottom(x).ticks(W < 500 ? 4 : 7).tickSizeOuter(0));
-    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('.0%')).tickSize(0).tickPadding(6)).select('.domain').remove();
-    const line = d3.line().x(d => x(d.t)).y(d => y(d.v)).curve(d3.curveMonotoneX);
-    for (const s of series) {
-      svg.append('path').attr('d', line(s.pts)).attr('fill', 'none').attr('stroke', labVar(s.lab))
-        .attr('stroke-width', 2).attr('stroke-dasharray', s.dash).attr('stroke-linejoin', 'round');
-    }
-    // Direct labels at line ends (wide screens only), nudged apart so they don't collide.
-    if (W >= 500) {
-      const ends = series.map(s => ({ s, y: y(s.pts[s.pts.length - 1].v) })).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
-      for (const e of ends) svg.append('text').attr('x', W - m.r + 6).attr('y', e.y + 4)
-        .attr('fill', 'var(--ink)').attr('font-size', 11).text(e.s.name.replace(/^Next /, ''));
-    }
-    // Crosshair + tooltip listing every series at the hovered time.
-    const cross = svg.append('line').attr('y1', m.t).attr('y2', Hh - m.b).attr('stroke', 'var(--axis)').style('display', 'none');
-    const dots = series.map(s => svg.append('circle').attr('r', 4).attr('fill', labVar(s.lab))
-      .attr('stroke', 'var(--surface)').attr('stroke-width', 2).style('display', 'none'));
-    const tip = el('div', { class: 'tip' });
-    const hide = () => { cross.style('display', 'none'); dots.forEach(d => d.style('display', 'none')); tip.style.display = 'none'; };
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', Hh - m.t - m.b)
-      .attr('fill', 'transparent')
-      .on('pointermove', ev => {
-        const [px] = d3.pointer(ev);
-        const t0 = x.invert(px).getTime();
-        const i = d3.minIndex(H.ts, t => Math.abs(t - t0));
-        const t = H.ts[i], cx = x(t);
-        cross.attr('x1', cx).attr('x2', cx).style('display', null);
-        const rows = [];
-        series.forEach((s, j) => {
-          const v = H.series[s.key].p30[i];
-          if (v == null) { dots[j].style('display', 'none'); return; }
-          dots[j].attr('cx', cx).attr('cy', y(v)).style('display', null);
-          rows.push({ s, v });
-        });
-        rows.sort((a, b) => b.v - a.v);
-        tip.replaceChildren(el('div', { class: 'sub' }, new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
-          ...rows.map(r => {
-            const k = d3.create('svg').attr('width', 14).attr('height', 8);
-            k.append('line').attr('x1', 0).attr('x2', 14).attr('y1', 4).attr('y2', 4).attr('stroke', labVar(r.s.lab)).attr('stroke-width', 2).attr('stroke-dasharray', r.s.dash);
-            return el('div', { class: 'row' }, k.node(), el('b', {}, pct(r.v)), el('span', { class: 'sub' }, r.s.name));
-          }));
-        tip.style.display = 'block';
-        const bw = box.clientWidth, scale = bw / W;
-        let left = cx * scale + 12; if (left + 200 > bw) left = cx * scale - 212;
-        tip.style.left = `${Math.max(0, left)}px`; tip.style.top = '8px';
-      })
-      .on('pointerleave', hide);
-    box.append(svg.node(), tip);
+  // axis
+  const axisSvg = d3.create('svg').attr('aria-hidden', 'true');
+  const axis = el('div', { class: 'axis-row' }, el('div'), axisSvg.node(), el('div'));
+  box.append(axis);
+
+  const rows = top.map(m => {
+    const svg = d3.create('svg').attr('role', 'img')
+      .attr('aria-label', `${m.name}: ${pctAt(m.p7, m.p7AtLeast)} within 7 days, ${pctAt(m.p30, m.p30AtLeast)} within 30 days`);
+    const strip = el('div', { class: 'lane-strip' }, svg.node());
+    box.append(el('div', { class: 'lane' },
+      el('div', { class: 'lane-name' }, dot(m.lab), el('span', { title: m.name }, m.name)),
+      strip,
+      el('div', { class: 'lane-p' }, pctAt(m.p30, m.p30AtLeast))));
+    return { m, svg, strip };
+  });
+
+  const W = rows[0].strip.clientWidth || 600;
+  const x = d3.scaleTime().domain([now, end]).range([0, W]);
+  axisSvg.attr('viewBox', `0 0 ${W} 22`);
+  const narrow = W < 480;
+  for (const [t, label] of [[now, 'Today'], [now + 7 * DAY, '7 days'], [end, '30 days']]) {
+    const g = axisSvg.append('g').attr('transform', `translate(${x(t)},0)`);
+    g.append('line').attr('y1', 17).attr('y2', 22).attr('stroke', css('--axis'));
+    g.append('text').attr('y', 13).attr('text-anchor', t === now ? 'start' : t === end ? 'end' : 'middle')
+      .text(narrow ? label : `${label}, ${fmtDate(t)}`);
   }
 
-  function alerts() {
-    const T = state.data.thresholds;
-    $('alert-rule').textContent = `Flagged when a model’s 7- or 30-day odds move ${Math.round(T.model24h * 100)}+ points in a day (or ${Math.round(T.modelHour * 100)}+ in an hour), or a market with $${T.marketMinVol / 1000}k+ traded moves ${Math.round(T.market24h * 100)}+ points in a day.`;
-    const list = $('alerts'); list.replaceChildren();
-    const items = state.alerts.filter(a => state.lab === 'all' || a.lab === state.lab).slice(0, 25);
-    if (!items.length) { list.append(el('li', { class: 'empty', style: 'display:block' }, 'No big moves logged yet.')); return; }
-    for (const a of items) {
-      const up = a.to > a.from;
-      list.append(el('li', {},
-        el('span', { class: `arrow ${up ? 'up' : 'down'}`, 'aria-label': up ? 'up' : 'down' }, up ? '▲' : '▼'),
-        el('div', {},
-          el('div', {}, dot(a.lab), ' ', safeUrl(a.url) ? el('a', { href: a.url, target: '_blank', rel: 'noopener' }, a.text) : a.text),
-          el('div', { class: 'move' }, `${pct(a.from)} → ${pct(a.to)} `, el('span', { class: 'sub' }, `(${a.window === '1h' ? 'in an hour' : 'in 24h'})`))),
-        el('span', { class: 'when' }, ago(a.ts))));
+  for (const { m, svg, strip } of rows) {
+    svg.attr('viewBox', `0 0 ${W} 30`).attr('preserveAspectRatio', 'none');
+    const id = `g-${m.key.replace(/[^a-z0-9]/gi, '')}`;
+    const grad = svg.append('defs').append('linearGradient').attr('id', id);
+    let lastKnown = null;
+    for (let i = 0; i <= 30; i++) {
+      const t = now + i * DAY, p = probAt(m, t, now);
+      if (p != null) lastKnown = i;
+      grad.append('stop').attr('offset', `${(i / 30) * 100}%`).attr('stop-color', p == null ? css('--raised') : color(p));
     }
+    svg.append('rect').attr('width', W).attr('height', 30).attr('rx', 6).attr('fill', `url(#${id})`)
+      .attr('stroke', css('--rule'));
+    // markets stop short of 30 days: hatch the unknown part
+    if (lastKnown != null && lastKnown < 30) {
+      const pid = `${id}-h`;
+      const pat = svg.select('defs').append('pattern').attr('id', pid).attr('width', 6).attr('height', 6)
+        .attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
+      pat.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 6).attr('stroke', css('--axis')).attr('stroke-width', 1.5);
+      const xs = x(now + lastKnown * DAY);
+      svg.append('rect').attr('x', xs).attr('width', W - xs).attr('height', 30).attr('fill', `url(#${pid})`);
+    }
+    // 50% tick
+    if (m.median && m.median <= end) {
+      const mx = x(m.median);
+      svg.append('line').attr('x1', mx).attr('x2', mx).attr('y1', -3).attr('y2', 33).attr('stroke', css('--ink')).attr('stroke-width', 2);
+      const label = `50% by ${fmtDate(m.median)}`;
+      const right = mx > W - 110;
+      svg.append('text').attr('x', right ? mx - 6 : mx + 6).attr('y', 19).attr('text-anchor', right ? 'end' : 'start')
+        .attr('font-size', 12).attr('font-weight', 600)
+        .attr('fill', probAt(m, m.median + DAY, now) > 0.55 ? '#fff' : css('--ink')).text(label);
+    }
+    // hover/tap readout
+    const tip = $('tip');
+    const show = ev => {
+      const r = strip.getBoundingClientRect();
+      const px = Math.min(Math.max(ev.clientX - r.left, 0), r.width);
+      const t = now + (px / r.width) * 30 * DAY;
+      const p = probAt(m, t, now);
+      tip.textContent = p == null ? `${fmtDay(t)}: no markets this far out` : `Out by ${fmtDay(t)}: ${pct(p)}`;
+      tip.style.display = 'block';
+      const tw = tip.offsetWidth;
+      tip.style.left = `${Math.min(window.scrollX + ev.clientX + 12, window.scrollX + document.documentElement.clientWidth - tw - 8)}px`;
+      tip.style.top = `${window.scrollY + r.top - 34}px`;
+    };
+    strip.addEventListener('pointermove', show);
+    strip.addEventListener('pointerdown', show);
+    strip.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
   }
+}
 
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => state.data && chart(), 150); });
-  load();
-  setInterval(load, 10 * 60000);
-})();
+function pcell(v, atLeast) {
+  return el('span', { class: 'pc' }, el('span', {}, pctAt(v, atLeast)),
+    el('span', { class: 'bar' }, el('i', { style: `width:${Math.round((v || 0) * 100)}%` })));
+}
+function delta(v, hours) {
+  if (v == null) return el('span', { class: 'muted', title: 'Not enough history yet' }, '–');
+  const pts = Math.round(v * 100);
+  if (pts === 0) return el('span', { class: 'muted', title: hours ? `vs ${hours}h ago` : null }, 'no change');
+  return el('span', { class: `delta ${pts > 0 ? 'up' : 'down'}`, title: hours ? `vs ${hours}h ago` : null },
+    `${pts > 0 ? '▲' : '▼'} ${Math.abs(pts)} pts`);
+}
+
+function list() {
+  const box = $('list'); box.replaceChildren();
+  const ms = sorted(shown());
+  box.append(el('div', { class: 'list-head' },
+    el('span', {}, 'Model'), el('span', { class: 'r' }, '7 days'), el('span', { class: 'r' }, '30 days'),
+    el('span', { class: 'r' }, '50/50 by'), el('span', { class: 'r', title: 'Change in 30-day odds vs about a day ago' }, '1-day change'), el('span')));
+  if (!ms.length) box.append(el('div', { class: 'empty' }, 'No models with open markets for this filter.'));
+  for (const m of ms) {
+    const open = state.open.has(m.key);
+    const median = m.median ? fmtDate(m.median) : (m.lastDeadline ? `after ${fmtDate(m.lastDeadline)}` : '–');
+    const item = el('div', { class: 'item' },
+      el('button', { class: 'row', 'aria-expanded': String(open), onclick: () => { open ? state.open.delete(m.key) : state.open.add(m.key); list(); } },
+        el('span', { class: 'mname c-name' }, dot(m.lab), el('span', {},
+          el('span', { class: 'n' }, m.name, m.thin ? el('span', { class: 'tag' }, 'thin') : null),
+          el('div', { class: 'l' }, labName(m.lab)))),
+        el('span', { class: 'r c-p7' }, pcell(m.p7, m.p7AtLeast)),
+        el('span', { class: 'r c-p30' }, pcell(m.p30, m.p30AtLeast)),
+        el('span', { class: 'r c-median' }, median),
+        el('span', { class: 'r c-delta' }, delta(m.d24p30, m.d24hours)),
+        el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
+    if (open) item.append(detail(m));
+    box.append(item);
+  }
+  const n = hiddenThin();
+  if (n) box.append(el('div', { class: 'hidden-note' }, `${n} model${n === 1 ? '' : 's'} with very little trading hidden. `,
+    el('button', { class: 'linkbtn', onclick: () => { state.thin = true; $('thin').checked = true; render(); } }, 'Show them')));
+}
+
+// Per-model panel: its release curve, the chance by each market date, and what was used.
+function detail(m) {
+  const now = Date.now();
+  const pts = (m.curve || []).filter(c => c.t > now);
+  const box = el('div', { class: 'curve' });
+  const panel = el('div', { class: 'detail' },
+    el('div', {}, el('h3', {}, 'Release curve'), box),
+    el('div', {}, el('h3', {}, 'Chance it’s out by'), datesList(pts), footnotes(m)));
+  requestAnimationFrame(() => drawCurve(box, m, pts, now));
+  return panel;
+}
+
+function datesList(pts) {
+  const keep = pts.filter(c => c.p >= 0.005);
+  const short = keep.length <= 16 ? keep : keep.filter((c, i) => i < 10 || i === keep.length - 1 || (i - 10) % 7 === 6);
+  if (!short.length) return el('p', { class: 'muted small' }, 'No usable markets right now.');
+  return el('ul', { class: 'dates' }, short.map(c => el('li', {}, el('span', {}, fmtDay(c.t)), el('b', {}, pct(c.p)))));
+}
+
+function footnotes(m) {
+  const used = Math.max(0, (m.markets || []).length - (m.ignored || 0));
+  const lines = [`Based on ${used} market${used === 1 ? '' : 's'} with $${Math.round(m.volume / 1000)}k traded in total.`];
+  if (m.ignored) lines.push(`Left out ${m.ignored}: ${(m.notes || []).join('; ') || 'too thinly traded'}.`);
+  if (m.lowConfidence) lines.push('Only thinly traded markets exist for this model, so treat it as rough.');
+  return el('div', { class: 'foot' }, lines.map(t => el('p', {}, t)),
+    safeUrl(m.url) ? el('p', {}, el('a', { href: m.url, target: '_blank', rel: 'noopener' }, 'Open on Polymarket')) : null);
+}
+
+function drawCurve(box, m, pts, now) {
+  const W = box.clientWidth || 420, H = 190, mg = { t: 10, r: 12, b: 24, l: 36 };
+  const last = pts.length ? pts[pts.length - 1].t : now + 30 * DAY;
+  const xEnd = Math.max(now + 14 * DAY, Math.min(last, now + 200 * DAY));
+  const x = d3.scaleTime().domain([now, xEnd]).range([mg.l, W - mg.r]);
+  const y = d3.scaleLinear().domain([0, 1]).range([H - mg.b, mg.t]);
+  const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+    .attr('aria-label', `Release curve for ${m.name}`);
+  svg.append('g').attr('transform', `translate(${mg.l},0)`)
+    .call(d3.axisLeft(y).ticks(4).tickSize(-(W - mg.l - mg.r)).tickFormat(d3.format('.0%')))
+    .call(g => g.select('.domain').remove())
+    .call(g => g.selectAll('line').attr('stroke', css('--rule')))
+    .call(g => g.selectAll('text').attr('fill', css('--ink-2')));
+  svg.append('g').attr('transform', `translate(0,${H - mg.b})`)
+    .call(d3.axisBottom(x).ticks(W < 400 ? 3 : 5).tickSizeOuter(0).tickFormat(d => fmtDate(+d)))
+    .call(g => g.selectAll('line,path').attr('stroke', css('--axis')))
+    .call(g => g.selectAll('text').attr('fill', css('--ink-2')));
+  svg.append('line').attr('x1', mg.l).attr('x2', W - mg.r).attr('y1', y(0.5)).attr('y2', y(0.5))
+    .attr('stroke', css('--ink-3')).attr('stroke-dasharray', '3 4');
+  const shownPts = [{ t: now, p: 0 }, ...pts.filter(c => c.t <= xEnd)];
+  const line = d3.line().x(d => x(d.t)).y(d => y(d.p)).curve(d3.curveMonotoneX);
+  const area = d3.area().x(d => x(d.t)).y0(y(0)).y1(d => y(d.p)).curve(d3.curveMonotoneX);
+  svg.append('path').attr('d', area(shownPts)).attr('fill', css('--s1')).attr('opacity', 0.55);
+  svg.append('path').attr('d', line(shownPts)).attr('fill', 'none').attr('stroke', css('--s4')).attr('stroke-width', 2);
+  svg.append('g').selectAll('circle').data(shownPts.slice(1)).join('circle')
+    .attr('cx', d => x(d.t)).attr('cy', d => y(d.p)).attr('r', 3.5)
+    .attr('fill', css('--s4')).attr('stroke', css('--raised')).attr('stroke-width', 1.5)
+    .append('title').text(d => `Out by ${fmtDay(d.t)}: ${pct(d.p)}`);
+  box.replaceChildren(svg.node());
+}
+
+function alerts() {
+  const T = state.data.thresholds || {};
+  $('moves-rule').textContent = 'Last 3 days';
+  const list = $('alerts'); list.replaceChildren();
+  const items = state.alerts.filter(a => Date.now() - a.ts < 3 * DAY && (state.lab === 'all' || a.lab === state.lab)).slice(0, 20);
+  if (!items.length) {
+    list.append(el('li', { style: 'display:block' }, el('div', { class: 'empty', style: 'padding:14px 0' },
+      `Nothing big in the last 3 days. A move is flagged when a model’s 7- or 30-day odds shift ${Math.round((T.model24h ?? 0.15) * 100)}+ points in about a day, or a well-traded market moves ${Math.round((T.market24h ?? 0.15) * 100)}+ points.`)));
+    return;
+  }
+  for (const a of items) {
+    const up = a.to > a.from;
+    list.append(el('li', {},
+      el('span', { class: `arr ${up ? 'up' : 'down'}`, 'aria-label': up ? 'Up' : 'Down' }, up ? '▲' : '▼'),
+      el('div', {},
+        el('div', {}, dot(a.lab), ' ', safeUrl(a.url) ? el('a', { href: a.url, target: '_blank', rel: 'noopener' }, a.text) : a.text),
+        el('div', {}, el('span', { class: 'move' }, `${pct(a.from)} to ${pct(a.to)}`), el('span', { class: 'muted' }, ` over ${a.window}`))),
+      el('span', { class: 'when' }, ago(a.ts))));
+  }
+}
+
+function trend() {
+  const box = $('trend'), tg = $('toggles');
+  box.replaceChildren(); tg.replaceChildren();
+  const H = state.history;
+  const candidates = sorted(shown()).filter(m => m.p30 != null && H.series[m.key]).slice(0, 6);
+  if (H.ts.length < 2 || !candidates.length) {
+    box.append(el('div', { class: 'empty' }, 'Not enough history yet. A point is saved every hour or so.'));
+    return;
+  }
+  const dashes = ['', '6 4', '2 3', '10 3 2 3'];
+  const seen = {};
+  const series = candidates.map(m => {
+    const s = H.series[m.key];
+    const dash = dashes[(seen[m.lab] = (seen[m.lab] ?? -1) + 1) % dashes.length];
+    return { key: m.key, name: m.name, lab: m.lab, dash, pts: H.ts.map((t, i) => ({ t, v: s.p30[i] })).filter(p => p.v != null) };
+  });
+  for (const s of series) {
+    const key = d3.create('svg').attr('width', 18).attr('height', 8);
+    key.append('line').attr('x1', 0).attr('x2', 18).attr('y1', 4).attr('y2', 4).attr('stroke', labColor(s.lab)).attr('stroke-width', 2).attr('stroke-dasharray', s.dash);
+    tg.append(el('button', { class: 'toggle', 'aria-pressed': String(!state.hidden.has(s.key)),
+      onclick: () => { state.hidden.has(s.key) ? state.hidden.delete(s.key) : state.hidden.add(s.key); trend(); } }, key.node(), s.name));
+  }
+  const vis = series.filter(s => !state.hidden.has(s.key));
+  const W = box.clientWidth || 600, Hh = W < 520 ? 220 : 280;
+  const mg = { t: 10, r: W < 520 ? 10 : 150, b: 26, l: 38 };
+  const x = d3.scaleTime().domain(d3.extent(H.ts)).range([mg.l, W - mg.r]);
+  const y = d3.scaleLinear().domain([0, 1]).range([Hh - mg.b, mg.t]);
+  const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${Hh}`).attr('height', Hh).attr('role', 'img').attr('aria-label', '30-day release odds over time');
+  svg.append('g').attr('class', 'grid').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - mg.l - mg.r)).tickFormat(''));
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${Hh - mg.b})`).call(d3.axisBottom(x).ticks(W < 520 ? 4 : 7).tickSizeOuter(0));
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('.0%')).tickSize(0).tickPadding(6)).select('.domain').remove();
+  const line = d3.line().x(d => x(d.t)).y(d => y(d.v)).curve(d3.curveMonotoneX);
+  for (const s of vis) {
+    svg.append('path').attr('d', line(s.pts)).attr('fill', 'none').attr('stroke', labColor(s.lab)).attr('stroke-width', 2).attr('stroke-dasharray', s.dash);
+    if (s.pts.length) svg.append('circle').attr('cx', x(s.pts.at(-1).t)).attr('cy', y(s.pts.at(-1).v)).attr('r', 3.5).attr('fill', labColor(s.lab));
+  }
+  if (W >= 520) {
+    const ends = vis.filter(s => s.pts.length).map(s => ({ s, y: y(s.pts.at(-1).v) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    for (const e of ends) svg.append('text').attr('x', W - mg.r + 8).attr('y', e.y + 4).attr('fill', css('--ink')).attr('font-size', 11.5).text(e.s.name.replace(/^Next /, '').replace(/^Gemini /, 'Gemini '));
+  }
+  const cross = svg.append('line').attr('y1', mg.t).attr('y2', Hh - mg.b).attr('stroke', css('--axis')).style('display', 'none');
+  const tip = $('tip');
+  svg.append('rect').attr('x', mg.l).attr('y', mg.t).attr('width', W - mg.l - mg.r).attr('height', Hh - mg.t - mg.b).attr('fill', 'transparent')
+    .on('pointermove', ev => {
+      const [px] = d3.pointer(ev);
+      const i = d3.minIndex(H.ts, t => Math.abs(t - x.invert(px).getTime()));
+      const cx = x(H.ts[i]);
+      cross.attr('x1', cx).attr('x2', cx).style('display', null);
+      const rows = vis.map(s => ({ s, v: H.series[s.key].p30[i] })).filter(r => r.v != null).sort((a, b) => b.v - a.v);
+      tip.replaceChildren(el('div', { class: 'muted' }, new Date(H.ts[i]).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
+        ...rows.map(r => el('div', {}, dot(r.s.lab), ` ${pct(r.v)} ${r.s.name}`)));
+      tip.style.display = 'block';
+      const tw = tip.offsetWidth;
+      tip.style.left = `${Math.min(window.scrollX + ev.clientX + 14, window.scrollX + document.documentElement.clientWidth - tw - 8)}px`;
+      tip.style.top = `${window.scrollY + ev.clientY - 20}px`;
+    })
+    .on('pointerleave', () => { cross.style('display', 'none'); tip.style.display = 'none'; });
+  box.append(svg.node());
+}
+
+$('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+$('thin').addEventListener('change', e => { state.thin = e.target.checked; render(); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => state.data && render(), 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => state.data && render());
+load();
+setInterval(() => (state.live ? goLive() : load()), 10 * 60000);
 </script>
 </body>
 </html>
