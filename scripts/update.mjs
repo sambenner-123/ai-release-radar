@@ -78,7 +78,10 @@ async function main() {
 
   await mkdir(OUT, { recursive: true });
   const models = buildModels(events, now);
-  const history = await readJSON('history.json', { ts: [], series: {} });
+  // History is versioned: snapshots made by an older method aren't comparable, so start afresh.
+  const HISTORY_VERSION = 2;
+  let history = await readJSON('history.json', { ts: [], series: {} });
+  if (history.v !== HISTORY_VERSION) history = { ts: [], series: {} };
   for (const m of models) {          // change vs ~a day ago (null until there's enough history)
     for (const f of ['p7', 'p30']) {
       const c = dayChange(history, m, f, now);
@@ -86,9 +89,9 @@ async function main() {
       if (f === 'p30') m.d24hours = c ? c.hours : null;
     }
   }
-  const fresh = detectMoves(models, history, now).map(a => ({ ...a, v: 2 }));
-  // v2 alerts only: anything logged by the old, noisier rules is dropped.
-  const prior = (await readJSON('alerts.json', [])).filter(a => a.v === 2);
+  const fresh = detectMoves(models, history, now).map(a => ({ ...a, v: HISTORY_VERSION }));
+  // Only alerts from the current method are kept.
+  const prior = history.ts.length ? (await readJSON('alerts.json', [])).filter(a => a.v === HISTORY_VERSION) : [];
   const { added, all } = mergeAlerts(prior, fresh, now);
 
   await writeJSON('latest.json', {
@@ -99,7 +102,7 @@ async function main() {
     quality: QUALITY,
     models,
   });
-  await writeJSON('history.json', appendHistory(history, models, now));
+  await writeJSON('history.json', { ...appendHistory(history, models, now), v: HISTORY_VERSION });
   await writeJSON('alerts.json', all);
   await openIssue(added);
 
